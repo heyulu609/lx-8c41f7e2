@@ -157,6 +157,14 @@
   .btn-sm{padding:3px 10px;font-size:12px}
   .daily-chart-wrap{margin-bottom:16px}
   .daily-chart-wrap .chart-box{height:300px}
+  /* 「每天固定应达」：图下方一行静态配额，不参与交互 */
+  .daily-quota{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--sub);line-height:1.7}
+  .daily-quota .dq-head{color:var(--sub)}
+  .daily-quota .dq-item{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:2px 10px}
+  .daily-quota .dq-item i{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .daily-quota .dq-item b{color:var(--text);font-weight:600}
+  .daily-quota .dq-item .unit{color:var(--sub)}
+  .daily-quota .dq-ratio{color:var(--sub)}
 
   .contrib-head{display:flex;align-items:center;font-size:14px;margin-bottom:8px}
   .contrib-head .name{font-weight:600;cursor:pointer}
@@ -667,6 +675,8 @@
       <div class="chart-box" id="dailyChartBox">
         <canvas id="dailyChart"></canvas>
       </div>
+      <!-- 图下面这行是「每天固定应达」，= 全月目标 ÷ 当月天数，整个月都是同一个数，不随剩余天数变 -->
+      <div class="daily-quota" id="dailyQuotaHint"></div>
     </div>
     <div class="dual-rings">
       <div class="ring-card">
@@ -1418,10 +1428,27 @@
     wrap.classList.toggle('hidden', !dailyChartOpen);
     btn.textContent = dailyChartOpen ? '每天达成进度 ▴' : '每天达成进度 ▾';
   }
+  // 「每天达成进度」图下方那行：每天【固定】应达多少（全月目标 ÷ 当月天数）
+  // 注意与上面圆环里的「日均需出 / 今日需出」区分：那个是按剩余天数动态算的，这里整个月都是同一个数
+  function renderDailyQuotaHint(){
+    const box = $('dailyQuotaHint');
+    if(!box) return;
+    const qGoal = totalQtyGoal(), sGoal = totalSalesGoal(), spGoal = totalSpendGoal();
+    const mi = monthInfo();
+    const totalDays = daysInMonth(mi.y, mi.m);
+    if(!(totalDays > 0)){ box.innerHTML = ''; return; }
+    const items = [];
+    if(qGoal > 0)  items.push('<span class="dq-item"><i style="background:#e8402a"></i>销量 <b>'+fmtQty(qGoal/totalDays)+'</b><span class="unit">箱/天</span></span>');
+    if(sGoal > 0)  items.push('<span class="dq-item"><i style="background:#2563eb"></i>销售额 <b>'+fmtMoney(sGoal/totalDays)+'</b><span class="unit">/天</span></span>');
+    if(spGoal > 0) items.push('<span class="dq-item"><i style="background:#f59e0b"></i>花费 <b>'+fmtMoney(spGoal/totalDays)+'</b><span class="unit">/天</span></span>');
+    if(!items.length){ box.innerHTML = ''; return; }
+    box.innerHTML = '<span class="dq-head">每天固定应达（全月目标 ÷ '+totalDays+' 天）：</span>' + items.join('');
+  }
   // 绘制每日达成进度折线图（以日期为横轴，当日达成率%为纵轴）
   // 口径：当天实际完成量 ÷ 当天应达量（全月目标/月天数） × 100%
   function renderDailyChart(){
     if(!dailyChartOpen) return;
+    renderDailyQuotaHint();
     const box = $('dailyChartBox');
     if(!box) return;
     if(typeof Chart === 'undefined'){
@@ -1502,7 +1529,7 @@
           responsive:true, maintainAspectRatio:false,
           interaction:{ mode:'index', intersect:false },
           plugins:{
-            title:{ display:true, text:'每日当日达成率（% = 当天完成 ÷ 日均目标）', font:{size:12, weight:'600'} },
+            title:{ display:true, text:'每日当日达成率（% = 当天完成 ÷ 每天固定应达）', font:{size:12, weight:'600'} },
             legend:{ labels:{ boxWidth:14, font:{size:11} } },
             // 数据标签：横排清晰大字 + 抽稀防重叠 + 上下错开 + 边缘钳制；统一保留 1 位小数
             datalabels: {
