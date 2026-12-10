@@ -1441,7 +1441,12 @@
     if(qGoal > 0)  items.push('<span class="dq-item"><i style="background:#e8402a"></i>销量 <b>'+fmtQty(qGoal/totalDays)+'</b><span class="unit">箱/天</span></span>');
     if(sGoal > 0)  items.push('<span class="dq-item"><i style="background:#2563eb"></i>销售额 <b>'+fmtMoney(sGoal/totalDays)+'</b><span class="unit">/天</span></span>');
     if(spGoal > 0) items.push('<span class="dq-item"><i style="background:#f59e0b"></i>花费 <b>'+fmtMoney(spGoal/totalDays)+'</b><span class="unit">/天</span></span>');
-    if(!items.length){ box.innerHTML = ''; return; }
+    if(!items.length){
+      // 全月目标都没填：不显示 $0/天 这种误导数字，但也要让人知道这里本来有什么
+      box.innerHTML = '<span class="dq-head">每天固定应达（全月目标 ÷ '+totalDays+' 天）：</span>'
+        + '<span class="dq-ratio">本月目标还没设置 —— 设好后这里显示每天固定应达的销量 / 销售额 / 花费</span>';
+      return;
+    }
     box.innerHTML = '<span class="dq-head">每天固定应达（全月目标 ÷ '+totalDays+' 天）：</span>' + items.join('');
   }
   // 绘制每日达成进度折线图（以日期为横轴，当日达成率%为纵轴）
