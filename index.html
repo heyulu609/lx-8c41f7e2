@@ -5475,6 +5475,21 @@
   function getSavedPass(){ try{ return localStorage.getItem(PASS_KEY) || ''; }catch(e){ return ''; } }
   function savePass(p){ try{ if(p) localStorage.setItem(PASS_KEY, p); else localStorage.removeItem(PASS_KEY); }catch(e){} }
 
+  // gzip 解压：云端信封 2026-12-14 起是「先 gzip 再加密」，810KB → 75KB。
+  // 用浏览器原生 DecompressionStream（Chrome 80+/Safari 16.4+）；不支持的旧设备抛
+  // NO_GUNZIP，外层会自动改拉未压缩的 data.full.json 兜底。
+  async function gunzipBytes(u8){
+    if(typeof DecompressionStream !== 'function') throw new Error('NO_GUNZIP');
+    try{
+      const ds = new DecompressionStream('gzip');
+      const stream = new Blob([u8]).stream().pipeThrough(ds);
+      const buf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(buf);
+    }catch(e){
+      throw new Error('NO_GUNZIP');
+    }
+  }
+
   async function unsealData(env, pass){
     if(!(window.crypto && window.crypto.subtle)) throw new Error('NO_WEBCRYPTO');
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
@@ -5482,7 +5497,10 @@
       { name:'PBKDF2', salt: b64ToU8(env.salt), iterations: (+env.iter || 200000), hash:'SHA-256' },
       base, { name:'AES-GCM', length:256 }, false, ['decrypt']);
     const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv: b64ToU8(env.iv) }, key, b64ToU8(env.ct));
-    return JSON.parse(new TextDecoder().decode(pt));
+    let bytes = new Uint8Array(pt);
+    // 只有口令正确、解密成功之后才会走到这一步，所以这里报 NO_GUNZIP 一定是设备不支持，不是口令问题
+    if(env.zip === 'gzip') bytes = await gunzipBytes(bytes);
+    return JSON.parse(new TextDecoder().decode(bytes));
   }
 
   // 弹口令框；返回口令字符串，用户点「稍后」返回 ''
@@ -5521,7 +5539,7 @@
   window.__lxAskPassAgain = async function(){
     savePass('');
     lxSyncInfo = { ok:null, at:0, from:'', reason:'', locked:false };
-    await loadSyncedLingxing();
+    await loadSyncedLingxing({force:true});
     try{ renderAll(); }catch(e){}
   };
 
@@ -5555,15 +5573,43 @@
   }
 
   // 检查一次云端数据：远程地址优先，读不到再退回同目录静态副本
-  async function loadSyncedLingxing(){
+  // 2026-12-14：加「刚拉过就不重复拉」的节流。GitHub 直连国内只有 3~5KB/s，
+  // 连续刷新页面时每次都重下数据是纯浪费（数据 10 分钟才同步一次）。
+  // 90 秒内已经成功拉过一次 → 直接用本机数据，点徽标可强制重拉。
+  const PULL_TS_KEY = 'lx_pull_ts';
+  const PULL_SKIP_MS = 90 * 1000;
+  function lastPullAt(){ try{ return +localStorage.getItem(PULL_TS_KEY) || 0; }catch(e){ return 0; } }
+  function setPullAt(t){ try{ localStorage.setItem(PULL_TS_KEY, String(t)); }catch(e){} }
+  async function loadSyncedLingxing(opts){
+    const force = !!(opts && opts.force);
+    // 判定「本机已经有可用的领星数据」：不看主看板的 STORE_KEY，只看领星自己的 lxState
+    const haveLocal = !!(lxState && Array.isArray(lxState.records) && lxState.records.length);
+    if(!force && haveLocal && lastPullAt() && (Date.now() - lastPullAt()) < PULL_SKIP_MS){
+      lxSyncInfo.at = lastPullAt();
+      lxSyncInfo.ok = true;
+      lxSyncInfo.locked = false;
+      lxSyncInfo.reason = '';
+      renderSyncBadge();
+      return false;
+    }
     const meta = document.querySelector('meta[name="lx-data-url"]');
     const remote = meta && meta.content ? String(meta.content).trim() : '';
+    // 未压缩兜底副本（旧浏览器不支持 gzip 解压时才用）
+    const fullUrl = remote ? remote.replace(/data(\.sealed)?\.json(\?.*)?$/, 'data.full.json') : '';
     const list = [];
     if(remote) list.push(remote);
     list.push('data.json');
     let applied = false, remoteOk = false, reason = '', locked = false;
     for(const url of list){
-      const r = await applySyncedLx(url);
+      let r = await applySyncedLx(url);
+      if(r.noGunzip && url === remote && fullUrl && fullUrl !== remote){
+        r = await applySyncedLx(fullUrl);
+        if(r.applied) applied = true;
+        if(r.reached) remoteOk = true;
+        if(!r.reached && r.reason) reason = r.reason;
+        if(r.reached) break;
+        continue;
+      }
       if(url === remote){
         remoteOk = !!r.reached;
         if(r.sealed && !r.applied) locked = true;
@@ -5577,6 +5623,7 @@
     lxSyncInfo.ok = remote ? remoteOk : (applied ? true : null);
     lxSyncInfo.locked = locked;
     lxSyncInfo.reason = locked ? (reason || '数据未解锁') : (remoteOk ? '' : reason);
+    if(remoteOk) setPullAt(Date.now());
     // 并入主看板：无论云端数据是否「更新」，都跑一次（幂等）。
     // 这样即使清过本机缓存，今天的数据也会被补回来。
     lxSyncInfo.merged = mergeLxIntoTracker();
@@ -5607,6 +5654,10 @@
             if(String(e && e.message) === 'NO_WEBCRYPTO'){
               return {reached:true, applied:false, sealed:true,
                 reason:'当前环境不支持解密（需要 https 或 localhost 打开）'};
+            }
+            // 口令是对的（解密已过），只是这台设备不支持 gzip 解压 → 外层改拉未压缩副本
+            if(String(e && e.message) === 'NO_GUNZIP'){
+              return {reached:true, applied:false, sealed:true, noGunzip:true, reason:'NO_GUNZIP'};
             }
             pass = ''; savePass(''); errMsg = '口令不对，再试一次';
           }
@@ -5919,7 +5970,7 @@
     if(badgeEl){
       badgeEl.addEventListener('click', async ()=>{
         lxSyncInfo.ok = null; renderSyncBadge();
-        const again = await loadSyncedLingxing();
+        const again = await loadSyncedLingxing({force:true});
         if(again){ if(typeof render==='function') render(); if(typeof renderAudit==='function') renderAudit(); }
         if(again && typeof renderLx === 'function') renderLx();
       });
