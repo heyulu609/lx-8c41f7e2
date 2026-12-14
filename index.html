@@ -5594,28 +5594,32 @@
     }
     const meta = document.querySelector('meta[name="lx-data-url"]');
     const remote = meta && meta.content ? String(meta.content).trim() : '';
-    // 未压缩兜底副本（旧浏览器不支持 gzip 解压时才用）
-    const fullUrl = remote ? remote.replace(/data(\.sealed)?\.json(\?.*)?$/, 'data.full.json') : '';
+    // 两个云文件（同一个 Gist 目录）：
+    //   data.gz.json = 先 gzip 再加密的 74KB 小文件，新设备首选（省 10 倍下载时间）
+    //   data.json    = 不压缩的 810KB 密文，任何页面版本/浏览器都读得懂，兜底
+    // 小文件拿不到（404 / 设备不支持解压 / 网络抖）就静默回落大文件，用户无感。
+    const HAS_DS = (typeof DecompressionStream === 'function');
+    const gzUrl = remote ? remote.replace(/data\.json(\?.*)?$/, 'data.gz.json') : '';
     const list = [];
-    if(remote) list.push(remote);
-    list.push('data.json');
+    if(remote){
+      if(HAS_DS && gzUrl) list.push({ url: gzUrl, tag: 'gz' });
+      list.push({ url: remote, tag: 'main' });
+    }
+    list.push({ url: 'data.json', tag: 'local' });
     let applied = false, remoteOk = false, reason = '', locked = false;
-    for(const url of list){
-      let r = await applySyncedLx(url);
-      if(r.noGunzip && url === remote && fullUrl && fullUrl !== remote){
-        r = await applySyncedLx(fullUrl);
-        if(r.applied) applied = true;
-        if(r.reached) remoteOk = true;
-        if(!r.reached && r.reason) reason = r.reason;
-        if(r.reached) break;
-        continue;
+    for(const it of list){
+      const r = await applySyncedLx(it.url);
+      if(it.tag === 'gz'){
+        if(r.applied){ applied = true; remoteOk = true; break; }
+        continue;                       // 小文件失败不算错误，继续主文件
       }
-      if(url === remote){
+      if(it.tag === 'main'){
         remoteOk = !!r.reached;
         if(r.sealed && !r.applied) locked = true;
         if(r.reason) reason = r.reason;
         else if(!r.reached) reason = '云端无响应';
-        if(r.reached) break;          // 云端能读就不再退回静态副本
+        if(r.reached){ if(r.applied) applied = true; break; }
+        continue;
       }
       if(r.applied) applied = true;
     }
