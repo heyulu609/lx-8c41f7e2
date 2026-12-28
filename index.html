@@ -211,6 +211,8 @@
   .csz-copyq:hover{color:var(--brand);background:#eef2f7}
   .csz-copyq.ok{color:#16a34a}
   .csz-empty{font-size:12px;color:var(--sub);padding:4px 0}
+  .csz-tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .csz-tbl-in{min-width:680px}
   .csz-hint{font-size:11px;color:var(--sub);margin-top:8px;line-height:1.6}
   @media(max-width:640px){
     .csz-head .today-tag{margin-left:0}
@@ -5324,17 +5326,28 @@
       const color = x.color || '未标注';
       const size = x.size || '';
       const k = color + '|' + size;
-      const a = agg[k] = agg[k] || { color:color, size:size, q:0, amt:0, sp:0 };
+      const a = agg[k] = agg[k] || { color:color, size:size, q:0, amt:0, sp:0, promo:0 };
       a.q += +x.qty||0; a.amt += +x.amount||0; a.sp += +x.spend||0;
     });
+    // 促销金额（利润报表的 SKU 行，按 颜色×尺寸 归并；正数=优惠金额）
+    const promoRows = (lxState && Array.isArray(lxState.colorPromo)) ? lxState.colorPromo : [];
+    promoRows.forEach(function(x){
+      const d = String(x.date||'');
+      if(d < s || d > e) return;
+      const color = x.color || '未标注';
+      const size = x.size || '';
+      const k = color + '|' + size;
+      const a = agg[k] = agg[k] || { color:color, size:size, q:0, amt:0, sp:0, promo:0 };
+      a.promo += +x.promo||0;
+    });
     const list = Object.keys(agg).map(function(k){ return agg[k]; })
-      .filter(function(v){ return v.q>0.0001 || v.amt>0.005 || v.sp>0.005; });
+      .filter(function(v){ return v.q>0.0001 || v.amt>0.005 || v.sp>0.005 || v.promo>0.005; });
     // 固定按 MSKU 顺序输出 12 行：没有销量也列出来（显示 0），一眼能看出哪个规格空着；
     // 清单外的组合（比如以后新增的颜色）有数据才追加到最后
     const byKey = {};
     list.forEach(function(v){ byKey[v.color+'|'+v.size] = v; });
     const ordered = CSZ_ORDER.map(function(o){
-      return byKey[o[0]+'|'+o[1]] || { color:o[0], size:o[1], q:0, amt:0, sp:0 };
+      return byKey[o[0]+'|'+o[1]] || { color:o[0], size:o[1], q:0, amt:0, sp:0, promo:0 };
     });
     const extras = list.filter(function(v){ return cszOrderIndex(v.color, v.size) >= 999; })
       .sort(function(a,b){ return (b.q-a.q) || (b.amt-a.amt); });
@@ -5362,9 +5375,9 @@
       const v = Math.round((+n || 0) * 100) / 100;
       return String(v);
     };
-    const T = list.reduce(function(a,v){ a.q+=v.q; a.amt+=v.amt; a.sp+=v.sp; return a; }, {q:0,amt:0,sp:0});
+    const T = list.reduce(function(a,v){ a.q+=v.q; a.amt+=v.amt; a.sp+=v.sp; a.promo+=(v.promo||0); return a; }, {q:0,amt:0,sp:0,promo:0});
     const share = function(v){ return T.q>0 ? (v.q/T.q*100) : 0; };
-    const GRID = 'display:grid;grid-template-columns:12px 1.55fr .72fr 1fr .85fr .68fr .6fr;gap:8px;align-items:center';
+    const GRID = 'display:grid;grid-template-columns:12px 1.5fr .66fr .95fr .78fr .78fr .8fr .56fr .54fr;gap:8px;align-items:center';
 
     // 尺寸汇总（常规款 / 大号 各卖多少、均价多少）
     const bySize = {};
@@ -5405,17 +5418,24 @@
     });
     html += '</div>';
 
+    const promoRate = function(p, a){ return (a>0.005) ? (p/a*100).toFixed(1)+'%' : '—'; };
+
+    // 表格放进横向滚动容器：列变多了（9 列），窄屏下不压缩字形，直接左右滑
+    html += '<div class="csz-tbl"><div class="csz-tbl-in">';
     html += '<div style="'+GRID+';font-size:11px;color:var(--sub);padding:0 2px 6px;border-bottom:1px solid var(--line)">'
       + '<span></span><span>颜色 · 尺寸</span>'
       + '<span style="display:flex;align-items:center;justify-content:flex-end;gap:3px">销量'
       + '<button class="csz-copyq" id="cszCopyQ" type="button" title="复制整列销量（纯数字，可直接粘贴到 Excel）">⧉</button></span>'
       + '<span style="text-align:right">销售额</span>'
+      + '<span style="text-align:right">促销</span>'
+      + '<span style="text-align:right">促销占比</span>'
       + '<span style="text-align:right">花费</span>'
       + '<span style="text-align:right">ACOS</span>'
       + '<span style="text-align:right">占比</span></div>';
 
     rowsOut.forEach(function(v){
-      const zero = !(v.q>0.0001 || v.amt>0.005 || v.sp>0.005);
+      const promo = +v.promo||0;
+      const zero = !(v.q>0.0001 || v.amt>0.005 || v.sp>0.005 || promo>0.005);
       const acos = v.amt>0 ? (v.sp/v.amt*100) : null;
       const sizePill = v.size ? '<span class="csz-pill'+(v.size==='大号'?' big':'')+'">'+v.size+'</span>' : '';
       const msku = cszMsku(v.color, v.size);
@@ -5425,6 +5445,8 @@
         + '<span'+(msku?' title="'+msku+'"':'')+'>'+v.color+' '+sizePill+'</span>'
         + '<span class="csz-q" data-q="'+qtyPlain(v.q)+'" style="text-align:right">'+qtyPlain(v.q)+'</span>'
         + '<span style="text-align:right">'+(zero?'—':fmtMoney(v.amt))+'</span>'
+        + '<span style="text-align:right">'+(promo>0.005?fmtMoney(promo):'—')+'</span>'
+        + '<span style="text-align:right;color:var(--sub)">'+(promo>0.005?promoRate(promo, v.amt):'—')+'</span>'
         + '<span style="text-align:right;color:var(--sub)">'+(zero?'—':fmtMoney(v.sp))+'</span>'
         + '<span style="text-align:right;color:var(--sub)">'+(acos==null?'—':acos.toFixed(1)+'%')+'</span>'
         + '<span style="text-align:right;color:var(--sub)">'+(zero?'—':share(v).toFixed(0)+'%')+'</span>'
@@ -5435,11 +5457,14 @@
       + '<span></span><span>合计</span>'
       + '<span class="csz-q" data-q="'+qtyPlain(T.q)+'" style="text-align:right">'+qtyPlain(T.q)+'</span>'
       + '<span style="text-align:right">'+fmtMoney(T.amt)+'</span>'
+      + '<span style="text-align:right">'+(T.promo>0.005?fmtMoney(T.promo):'—')+'</span>'
+      + '<span style="text-align:right">'+(T.promo>0.005?promoRate(T.promo, T.amt):'—')+'</span>'
       + '<span style="text-align:right">'+fmtMoney(T.sp)+'</span>'
       + '<span style="text-align:right">'+(T.amt>0?(T.sp/T.amt*100).toFixed(1)+'%':'—')+'</span>'
       + '<span style="text-align:right">100%</span></div>';
+    html += '</div></div>';
 
-    html += '<div class="csz-hint">行序按领星 MSKU 排列（ADRSF004-BEIGE … ADRSF004-L-BU），没有销量的规格也留一行显示 0。销量是纯数字（无逗号、无单位），点表头的 ⧉ 可整列复制，粘到 Excel 就是一列数字。颜色与尺寸都取自 SKU 名（如「单人沙发004深棕大号-2把」；没标「大号」的是常规款 33"，标了的是 41" 大号）。按 ASIN 逐行汇总，所以花费与 ACOS 也能拆开；合计与产品层的单人沙发004 完全一致。鼠标停在颜色上可看对应 MSKU。</div>';
+    html += '<div class="csz-hint">行序按领星 MSKU 排列（ADRSF004-BEIGE … ADRSF004-L-BU），没有销量的规格也留一行显示 0。销量是纯数字（无逗号、无单位），点表头的 ⧉ 可整列复制，粘到 Excel 就是一列数字。颜色与尺寸都取自 SKU 名（如「单人沙发004深棕大号-2把」；没标「大号」的是常规款 33"，标了的是 41" 大号）。按 ASIN 逐行汇总，所以花费与 ACOS 也能拆开；合计与产品层的单人沙发004 完全一致。鼠标停在颜色上可看对应 MSKU。<br>促销 = 领星利润报表的 promotion_fee + promotion_discount，按 SKU 归到颜色×尺寸（正数=优惠金额）；目前只补了 12 月，更早月份没有颜色拆分（显示 —）。促销占比 = 促销 ÷ 该规格销售额。</div>';
     box.innerHTML = html;
   }
 
