@@ -336,6 +336,10 @@
   .record-list .n .sales{color:var(--blue)}
   .record-list .n .spend{color:var(--amber)}
   .record-list .n .acos{color:var(--green)}
+  .record-list .n .promo{color:#9333ea}
+  .record-list .n .promo.off{color:#b6bcc4}
+  .record-list .n .promo-rate{color:var(--sub);font-weight:500}
+  .record-group .gtitle .gpromo{color:#9333ea;font-weight:600}
   .record-list .del{background:none;border:none;color:#cbd5e1;font-size:16px;cursor:pointer;padding:2px 6px}
   .record-list .del:hover{color:var(--brand)}
   .record-list .edit{background:none;border:none;color:#cbd5e1;font-size:14px;cursor:pointer;padding:2px 6px}
@@ -3031,6 +3035,21 @@
 
     if(empty) return;
 
+    // 促销：来自云端利润报表（lxState.profit.records，promo 为负数，展示取正数），按 日期|产品 取；
+    // 没有利润数据的日子（2026-10 之前 / 个别无利润行）显示「—」，不写 0 避免误导
+    const promoMap = {};
+    const promoKnown = {};
+    ((lxState && lxState.profit && Array.isArray(lxState.profit.records)) ? lxState.profit.records : []).forEach(function(x){
+      if(!x || !x.date) return;
+      const k = x.date + '|' + (x.product || '未分类');
+      promoKnown[k] = true;
+      promoMap[k] = (promoMap[k] || 0) + Math.max(0, -(+x.promo || 0));
+    });
+    const promoOf = function(date, prod){
+      const k = date + '|' + prod;
+      return promoKnown[k] ? promoMap[k] : null;   // null = 没有利润数据
+    };
+
     // 按视图维度分组：'product' 按产品，'date' 按日期
     const groups = {};
     scoped.forEach((r, i)=>{
@@ -3059,21 +3078,35 @@
       const gSales = items.reduce((s,x)=>s+(+x.r.amount||0),0);
       const gSpend = items.reduce((s,x)=>s+(+x.r.spend||0),0);
       const gAcos = acosOf(gSpend, gSales);
+      // 促销合计：只累计有利润数据的行（没有数据的行算「—」不当作 0）
+      let gPromo = 0, gPromoKnown = false;
+      const itemPromos = items.map(({r})=>{
+        const p = productOf(r);
+        const pv = promoOf(r.date, p);
+        if(pv != null){ gPromoKnown = true; gPromo += pv; }
+        return pv;
+      });
+      const gPromoRate = gPromoKnown && gSales > 0.005 ? (gPromo / gSales * 100) : null;
+      const promoSummary = '促销 ' + (gPromoKnown ? fmtMoney(gPromo) : '—') + ' · 占比 ' + (gPromoRate == null ? '—' : gPromoRate.toFixed(1) + '%');
       const title = recordView==='date' ? fmtDate(key) : key;
       const gdiv = document.createElement('div');
       gdiv.className = 'record-group' + (expandedGroups[key] ? '' : ' collapsed');
-      gdiv.innerHTML = `<div class="gtitle" data-group="${key}"><div class="gleft"><span class="arrow">▾</span><span>${title}</span></div><span class="gsum">${fmtQty(gQty)} 单 · ${fmtMoney(gSales)} · 花费 ${fmtMoney(gSpend)} · ACOAS ${fmtPct(gAcos)}</span></div>`;
+      gdiv.innerHTML = `<div class="gtitle" data-group="${key}"><div class="gleft"><span class="arrow">▾</span><span>${title}</span></div><span class="gsum">${fmtQty(gQty)} 单 · ${fmtMoney(gSales)} · <span class="gpromo">${promoSummary}</span> · 花费 ${fmtMoney(gSpend)} · ACOAS ${fmtPct(gAcos)}</span></div>`;
       const ul = document.createElement('ul');
       ul.className = 'record-list';
       ul.style.maxHeight = 'none';
-      items.forEach(({r, i})=>{
+      items.forEach(({r, i}, k)=>{
         const p = productOf(r);
         const li = document.createElement('li');
         const rAcos = acosOf(+r.spend||0, +r.amount||0);
+        const pv = itemPromos[k];
+        const rAmt = +r.amount||0;
+        const pct = (pv != null && pv > 0.005 && rAmt > 0.005) ? (pv / rAmt * 100).toFixed(1) + '%' : '—';
+        const promoHtml = `<span class="promo${pv == null || pv <= 0.005 ? ' off' : ''}">促销 ${pv == null ? '—' : fmtMoney(pv)}</span> · <span class="promo-rate">占比 ${pct}</span>`;
         li.innerHTML = `<span style="flex:1">
             ${recordView==='date' && p!=='未分类' ? `<span class="p">${p}</span>` : `<span class="d">${fmtDate(r.date)}</span>`}
           </span>
-          <span class="n"><span class="qty">${fmtQty(+r.qty||0)} 单</span> · <span class="sales">${fmtMoney(+r.amount||0)}</span> · <span class="spend">花费 ${fmtMoney(+r.spend||0)}</span> · <span class="acos">ACOAS ${fmtPct(rAcos)}</span></span>
+          <span class="n"><span class="qty">${fmtQty(+r.qty||0)} 单</span> · <span class="sales">${fmtMoney(rAmt)}</span> · ${promoHtml} · <span class="spend">花费 ${fmtMoney(+r.spend||0)}</span> · <span class="acos">ACOAS ${fmtPct(rAcos)}</span></span>
           <button class="copy" data-idx="${i}" title="复制">⧉</button>
           <button class="edit" data-idx="${i}" title="编辑">✎</button>
           <button class="del" data-idx="${i}" title="删除">×</button>`;
