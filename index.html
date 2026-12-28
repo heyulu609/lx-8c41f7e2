@@ -5709,7 +5709,22 @@
       const newP = Date.parse((d.profit && d.profit.at) || '') || 0;
       const hadProfit = !!(lxState && lxState.profit && Array.isArray(lxState.profit.records) && lxState.profit.records.length);
       const profitStale = newP > 0 && (newP > curP || !hadProfit);
-      if(newTs && newTs <= curTs && !profitStale && lxState && lxState.records && lxState.records.length){
+      // 内容指纹：回补类任务（如 --backfill-color-promo）不改 lastSync/profit.at，
+      // 只往数据里补字段（colorPromo/colors 等）。若只看时间戳会比本机「旧」而永远被跳过，
+      // 表现为页面一直缺新字段（促销列全是 —）。指纹只看展示数据，不含 mapping，
+      // 避免本机改过映射后每次拉取都被判成「有变化」反复写入。
+      const lxSig = function(o){
+        if(!o) return '';
+        try{
+          const s = JSON.stringify([o.records||[], o.colors||[], o.colorPromo||[], (o.profit&&o.profit.records)||[], (o.parcels&&o.parcels.records)||[], o.variants||[], o.flags||[]]);
+          let h1 = 0x811c9dc5, h2 = 0x1b873593;
+          for(let i=0;i<s.length;i++){ const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = (Math.imul(h2 + c, 2654435761)) >>> 0; }
+          return s.length + '-' + h1.toString(36) + '-' + h2.toString(36);
+        }catch(e){ return ''; }
+      };
+      const curSig = lxSig(lxState), newSig = lxSig(d);
+      const contentChanged = !!(newSig && curSig !== newSig);
+      if(newTs && newTs <= curTs && !profitStale && !contentChanged && lxState && lxState.records && lxState.records.length){
         return {reached:true, applied:false};
       }
       const prev = (lxState && Array.isArray(lxState.mapping)) ? lxState.mapping : null;
