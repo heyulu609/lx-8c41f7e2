@@ -320,32 +320,62 @@
   .record-filter .chip:hover{border-color:#cbd5e1;color:var(--text)}
   .record-filter .chip.active{background:var(--brand);border-color:var(--brand);color:#fff}
   .record-group{margin-top:14px}
-  .record-group .gtitle{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--text);padding:6px 4px;margin-bottom:2px;cursor:pointer;user-select:none}
-  .record-group .gtitle .gleft{display:flex;align-items:center;gap:6px}
+  /* 记录列表（2026-12-28 重排）：
+     分组头 = 浅灰圆角条，第一行「标题 … 销量 · 销售额」，第二行「促销 · 花费 · ACOAS」；
+     每条记录 = 两行，上行「日期/产品 + 销量 · 销售额 + 操作」，下行「促销/占比 + 花费 + ACOAS」。
+     促销有值时用淡紫小标签突出，为 0 / 无数据时退回普通灰字，避免整行花成一片。 */
+  .record-group{margin-top:12px}
+  .record-group .gtitle{padding:9px 12px 8px;border-radius:12px;background:#f7f8fa;cursor:pointer;user-select:none;transition:background .15s}
+  .record-group .gtitle:hover{background:#f1f3f6}
+  .record-group .gtitle .grow{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+  .record-group .gtitle .gleft{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--text)}
   .record-group .gtitle .arrow{display:inline-block;transition:transform .2s;color:var(--sub);font-size:11px}
-  .record-group .gtitle .gsum{font-size:12px;font-weight:500;color:var(--sub)}
+  .record-group .gtitle .gprim{font-size:12.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .record-group .gtitle .gqty{color:var(--brand)}
+  .record-group .gtitle .gsales{color:var(--blue)}
+  .record-group .gtitle .gdot{color:#cbd5e1;font-weight:400;margin:0 3px}
+  .record-group .gtitle .gsum{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:4px;padding-left:17px;font-size:12px;font-weight:500;color:var(--sub);line-height:1.6;font-variant-numeric:tabular-nums}
+  .record-group .gtitle .gsum .gi{white-space:nowrap}
+  .record-group .gtitle .gsum .gi b{font-weight:600;color:var(--text);margin-left:1px}
+  .record-group .gtitle .gsum .gi .gk{color:#8a94a3}
+  .record-group .gtitle .gsum .gi.gspend b{color:var(--amber)}
+  .record-group .gtitle .gsum .gi.gacos b{color:var(--green)}
+  .record-group .gtitle .gsum .gpromo{background:#f3e8ff;color:#7c3aed;border-radius:6px;padding:0 7px;margin-left:-7px}
+  .record-group .gtitle .gsum .gpromo b{color:#7c3aed}
+  .record-group .gtitle .gsum .gpromo.off{background:transparent;color:var(--sub);padding:0;margin-left:0}
+  .record-group .gtitle .gsum .gpromo.off b{color:var(--sub);font-weight:500}
   .record-group.collapsed .gtitle .arrow{transform:rotate(-90deg)}
   .record-group.collapsed .record-list{display:none}
-  .record-list{list-style:none;max-height:280px;overflow-y:auto}
-  .record-list li{display:flex;align-items:center;justify-content:space-between;padding:9px 4px;border-bottom:1px solid #f3f4f6;font-size:14px}
+  .record-list{list-style:none}
+  .record-list li{padding:9px 12px 8px;border-bottom:1px solid #f1f3f5;font-size:13px}
   .record-list li:last-child{border-bottom:none}
-  .record-list .d{color:var(--sub);font-size:13px}
-  .record-list .p{font-size:12px;color:#fff;background:#9aa0a6;border-radius:4px;padding:1px 6px;margin-right:8px}
-  .record-list .n{font-weight:600;font-size:13px}
-  .record-list .n .qty{color:var(--brand)}
-  .record-list .n .sales{color:var(--blue)}
-  .record-list .n .spend{color:var(--amber)}
-  .record-list .n .acos{color:var(--green)}
-  .record-list .n .promo{color:#9333ea}
-  .record-list .n .promo.off{color:#b6bcc4}
-  .record-list .n .promo-rate{color:var(--sub);font-weight:500}
-  .record-group .gtitle .gpromo{color:#9333ea;font-weight:600}
-  .record-list .del{background:none;border:none;color:#cbd5e1;font-size:16px;cursor:pointer;padding:2px 6px}
+  .record-list .rtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:22px}
+  .record-list .d{color:#475569;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .record-list .p{font-size:11px;font-weight:600;color:#5b7089;background:#eef2f7;border-radius:6px;padding:1px 7px;line-height:1.6;white-space:nowrap}
+  .record-list .rprim{display:inline-flex;align-items:baseline;gap:4px;font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .record-list .rprim .rdot{color:#cbd5e1;font-weight:400}
+  .record-list .qty{color:var(--brand)}
+  .record-list .sales{color:var(--blue)}
+  .record-list .racts{margin-left:auto;display:inline-flex;align-items:center;flex-shrink:0}
+  .record-list .del{background:none;border:none;color:#cbd5e1;font-size:16px;cursor:pointer;padding:2px 5px;line-height:1}
   .record-list .del:hover{color:var(--brand)}
-  .record-list .edit{background:none;border:none;color:#cbd5e1;font-size:14px;cursor:pointer;padding:2px 6px}
+  .record-list .edit{background:none;border:none;color:#cbd5e1;font-size:14px;cursor:pointer;padding:2px 5px;line-height:1}
   .record-list .edit:hover{color:var(--blue)}
-  .record-list .copy{background:none;border:none;color:#cbd5e1;font-size:15px;cursor:pointer;padding:2px 6px}
+  .record-list .copy{background:none;border:none;color:#cbd5e1;font-size:15px;cursor:pointer;padding:2px 5px;line-height:1}
   .record-list .copy:hover{color:var(--green)}
+  .record-list .rsub{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px;margin-top:3px;font-size:12px;line-height:1.55;color:var(--sub);font-variant-numeric:tabular-nums}
+  .record-list .sunit{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+  .record-list .sk{color:#8a94a3}
+  .record-list .pwrap{background:#f5f3ff;border-radius:6px;padding:1px 7px;margin-left:-7px}
+  .record-list .promo{color:#7c3aed;font-weight:600}
+  .record-list .promo.off{color:#9aa3af;font-weight:500}
+  .record-list .pdot{color:#c3b6e6}
+  .record-list .promo-rate{color:#6d5aa8;font-weight:500}
+  .record-list .pwrap.off{background:transparent;padding:0;margin-left:0}
+  .record-list .pwrap.off .pdot{color:#cbd5e1}
+  .record-list .pwrap.off .promo-rate{color:#9aa3af;font-weight:500}
+  .record-list .spend{color:var(--amber);font-weight:600}
+  .record-list .acos{color:var(--green);font-weight:600}
 
   .chart-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
   .chart-tabs button{background:#fff;border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:13px;font-weight:500;cursor:pointer;color:var(--sub);transition:all .18s}
@@ -3086,12 +3116,13 @@
         if(pv != null){ gPromoKnown = true; gPromo += pv; }
         return pv;
       });
-      const gPromoRate = gPromoKnown && gSales > 0.005 ? (gPromo / gSales * 100) : null;
-      const promoSummary = '促销 ' + (gPromoKnown ? fmtMoney(gPromo) : '—') + ' · 占比 ' + (gPromoRate == null ? '—' : gPromoRate.toFixed(1) + '%');
+      const gPromoRate = (gPromoKnown && gPromo > 0.005 && gSales > 0.005) ? (gPromo / gSales * 100) : null;
+      const gPromoOn = gPromoKnown && gPromo > 0.005;
+      const gPromoHtml = `<span class="gi"><span class="gpromo${gPromoOn ? '' : ' off'}">促销 <b>${gPromoKnown ? fmtMoney(gPromo) : '—'}</b> · 占比 ${gPromoRate == null ? '—' : gPromoRate.toFixed(1) + '%'}</span></span>`;
       const title = recordView==='date' ? fmtDate(key) : key;
       const gdiv = document.createElement('div');
       gdiv.className = 'record-group' + (expandedGroups[key] ? '' : ' collapsed');
-      gdiv.innerHTML = `<div class="gtitle" data-group="${key}"><div class="gleft"><span class="arrow">▾</span><span>${title}</span></div><span class="gsum">${fmtQty(gQty)} 单 · ${fmtMoney(gSales)} · <span class="gpromo">${promoSummary}</span> · 花费 ${fmtMoney(gSpend)} · ACOAS ${fmtPct(gAcos)}</span></div>`;
+      gdiv.innerHTML = `<div class="gtitle" data-group="${key}"><div class="grow"><div class="gleft"><span class="arrow">▾</span><span>${title}</span></div><span class="gprim"><span class="gqty">${fmtQty(gQty)} 单</span><span class="gdot">·</span><span class="gsales">${fmtMoney(gSales)}</span></span></div><div class="gsum">${gPromoHtml} <span class="gi gspend"><span class="gk">花费</span> <b>${fmtMoney(gSpend)}</b></span> <span class="gi gacos"><span class="gk">ACOAS</span> <b>${fmtPct(gAcos)}</b></span></div></div>`;
       const ul = document.createElement('ul');
       ul.className = 'record-list';
       ul.style.maxHeight = 'none';
@@ -3101,15 +3132,15 @@
         const rAcos = acosOf(+r.spend||0, +r.amount||0);
         const pv = itemPromos[k];
         const rAmt = +r.amount||0;
-        const pct = (pv != null && pv > 0.005 && rAmt > 0.005) ? (pv / rAmt * 100).toFixed(1) + '%' : '—';
-        const promoHtml = `<span class="promo${pv == null || pv <= 0.005 ? ' off' : ''}">促销 ${pv == null ? '—' : fmtMoney(pv)}</span> · <span class="promo-rate">占比 ${pct}</span>`;
-        li.innerHTML = `<span style="flex:1">
+        const promoOn = pv != null && pv > 0.005;
+        const pct = (promoOn && rAmt > 0.005) ? (pv / rAmt * 100).toFixed(1) + '%' : '—';
+        const promoHtml = `<span class="sunit pwrap${promoOn ? '' : ' off'}"><span class="promo${promoOn ? '' : ' off'}">促销 ${pv == null ? '—' : fmtMoney(pv)}</span> <span class="pdot">·</span> <span class="promo-rate">占比 ${pct}</span></span>`;
+        li.innerHTML = `<div class="rtop">
             ${recordView==='date' && p!=='未分类' ? `<span class="p">${p}</span>` : `<span class="d">${fmtDate(r.date)}</span>`}
-          </span>
-          <span class="n"><span class="qty">${fmtQty(+r.qty||0)} 单</span> · <span class="sales">${fmtMoney(rAmt)}</span> · ${promoHtml} · <span class="spend">花费 ${fmtMoney(+r.spend||0)}</span> · <span class="acos">ACOAS ${fmtPct(rAcos)}</span></span>
-          <button class="copy" data-idx="${i}" title="复制">⧉</button>
-          <button class="edit" data-idx="${i}" title="编辑">✎</button>
-          <button class="del" data-idx="${i}" title="删除">×</button>`;
+            <span class="rprim"><span class="qty">${fmtQty(+r.qty||0)} 单</span><span class="rdot">·</span><span class="sales">${fmtMoney(rAmt)}</span></span>
+            <span class="racts"><button class="copy" data-idx="${i}" title="复制">⧉</button><button class="edit" data-idx="${i}" title="编辑">✎</button><button class="del" data-idx="${i}" title="删除">×</button></span>
+          </div>
+          <div class="rsub">${promoHtml} <span class="sunit"><span class="sk">花费</span> <span class="spend">${fmtMoney(+r.spend||0)}</span></span> <span class="sunit"><span class="sk">ACOAS</span> <span class="acos">${fmtPct(rAcos)}</span></span></div>`;
         ul.appendChild(li);
       });
       gdiv.appendChild(ul);
